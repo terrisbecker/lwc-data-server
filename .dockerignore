@@ -1,0 +1,11 @@
+node_modules
+dist
+generated
+.env
+.env.*
+.git
+.github
+.claude
+.idea
+**/.DS_Store
+*.log

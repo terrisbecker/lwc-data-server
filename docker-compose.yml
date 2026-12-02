@@ -1,5 +1,5 @@
-# Local development Postgres. The app itself runs on the host (`npm run dev`);
-# this container only provides a disposable database.
+# Local development Postgres. Normally the app runs on the host (`npm run dev`)
+# and this file only provides a disposable database.
 #
 #   docker compose up -d        start Postgres in the background
 #   docker compose down         stop (keeps data in the named volume)
@@ -7,8 +7,32 @@
 #
 # After first start, apply the schema with: npx prisma migrate deploy
 # (using DATABASE_URL=postgresql://lwc:lwc@localhost:5432/lwc_data, DATABASE_SSL=false)
+#
+# Optional: run the production image against this database instead (the `app`
+# profile, so plain `docker compose up -d` still starts only Postgres):
+#
+#   docker compose --profile app up -d --build
+#   docker compose run --rm app npx prisma migrate deploy
+#   docker compose run --rm app node dist/prisma/seed.js
 
 services:
+  app:
+    profiles: ["app"]
+    build: .
+    image: lwc-data-server:local
+    env_file: .env
+    environment:
+      # Override the host-side values in .env so the container reaches `db`.
+      DATABASE_URL: postgresql://lwc:lwc@db:5432/lwc_data
+      DATABASE_SSL: "false"
+      PORT: "3001"
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+
   db:
     image: postgres:16-alpine
     container_name: lwc-postgres

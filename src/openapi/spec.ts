@@ -3,8 +3,8 @@ import path from "path";
 
 /**
  * The OpenAPI contract at the repo root. Resolved from the working directory, the
- * same convention dotenv uses for `.env`: nodemon runs from the repo root and PM2
- * sets `cwd: __dirname` in ecosystem.config.js.
+ * same convention dotenv uses for `.env`: nodemon runs from the repo root, and the
+ * production image copies the spec into its WORKDIR (`/app`).
  */
 export const SPEC_PATH = path.join(process.cwd(), "openapi.yaml");
 
