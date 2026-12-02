@@ -13,6 +13,8 @@
     "start": "node dist/src/index.js",
     "seed": "npx prisma db seed",
     "seed:locations": "npx ts-node prisma/seed-locations.ts",
+    "seed:dist": "node dist/prisma/seed.js",
+    "seed:locations:dist": "node dist/prisma/seed-locations.js",
     "openapi:lint": "redocly lint openapi.yaml",
     "openapi:types": "openapi-typescript openapi.yaml -o src/types/openapi.d.ts",
     "contract:check": "ts-node scripts/contract-check.ts",

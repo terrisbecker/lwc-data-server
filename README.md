@@ -227,8 +227,8 @@ through the usual fork/branch -> pull request against `main`. Please contact ter
 
 ## Tech stack
 
-- **Runtime:** Node.js 22 LTS (what production runs; no `engines` field pins it),
-  TypeScript (CommonJS, ES2020 target).
+- **Runtime:** Node.js 22 LTS (the production Docker image is `node:22-slim`; no
+  `engines` field pins it), TypeScript (CommonJS, ES2020 target).
 - **Framework:** Express 5.
 - **Data:** Prisma 7 with the `@prisma/adapter-pg` driver adapter over `pg`,
   against PostgreSQL (local Docker in development, AWS RDS in production).
