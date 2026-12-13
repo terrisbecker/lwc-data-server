@@ -7,9 +7,9 @@ import { createApp } from "../src/app";
 import { createDb, type Db } from "../src/db/index";
 import { pmnRecords, uploads, userAccounts } from "../src/db/schema";
 import { pacificDate } from "../src/routes/pmn/pmn.service";
-import type { Storage } from "../src/storage";
 import { bearer, mintToken } from "./helpers/auth";
 import { migratedDb } from "./helpers/db";
+import { stubStorage } from "./helpers/storage";
 
 const OWNER = "00000000-0000-4000-8000-0000000000b1";
 const IMAGE = "00000000-0000-4000-8000-00000000c001"; // confirmed image/jpeg
@@ -23,9 +23,7 @@ let db: Db;
 let end: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
 
-const storage: Storage = {
-  presignGet: async (key, name) => `https://s3.test/${key}?filename=${encodeURIComponent(name)}`,
-};
+const storage = stubStorage();
 
 const volunteer = bearer(mintToken("volunteer"));
 const admin = bearer(mintToken("admin"));
@@ -460,7 +458,7 @@ describe("GET /v1/scum-photos/{id}/url", () => {
 
   it("a signing failure → 500 UPLOADS_DOWNLOAD_URL_FAILED", async () => {
     await newRecord({ scum_photos: [IMAGE] });
-    const failing: Storage = { presignGet: () => Promise.reject(new Error("no credentials")) };
+    const failing = stubStorage({ presignGet: () => Promise.reject(new Error("no credentials")) });
     const res = await createApp({ db, storage: failing }).request(`/v1/scum-photos/${IMAGE}/url`);
     expect(res.status).toBe(500);
     expect(((await res.json()) as Json).error.code).toBe("UPLOADS_DOWNLOAD_URL_FAILED");

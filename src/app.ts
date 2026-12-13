@@ -18,6 +18,7 @@ import { validationHook } from "./hono/validation";
 import { registerAuthRoutes } from "./routes/auth/auth.routes";
 import { registerPhosphateRoutes } from "./routes/phosphate/phosphate.routes";
 import { registerPmnRoutes } from "./routes/pmn/pmn.routes";
+import { registerUploadRoutes } from "./routes/uploads/uploads.routes";
 import { s3Storage, type Storage } from "./storage";
 
 export interface AppOptions {
@@ -120,6 +121,7 @@ export function createApp(options: AppOptions) {
   registerAuthRoutes(app);
   registerPmnRoutes(app);
   registerPhosphateRoutes(app);
+  registerUploadRoutes(app);
 
   app.notFound(notFound);
   app.onError(onError);

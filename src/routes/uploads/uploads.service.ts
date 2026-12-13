@@ -1,11 +1,18 @@
+import { randomUUID } from "crypto";
 import type { Db } from "../../db/index";
-import type { ApiError } from "../../http/api.error";
-import { InternalError } from "../../http/api.error";
+import { ApiError, InternalError } from "../../http/api.error";
 import { invalidField } from "../../hono/validation";
 import { ErrorCodes, type ErrorCode } from "../../http/error.codes";
 import type { Storage } from "../../storage";
-import { findUploadById, findUploadsByIds } from "./uploads.queries";
-import type { PresignedGet } from "./uploads.schemas";
+import {
+  confirmUploadsForUser,
+  findUploadById,
+  findUploadsByIds,
+  insertUploads,
+  listConfirmedUploads,
+  type NewUpload,
+} from "./uploads.queries";
+import { CONTENT_TYPE_EXTENSIONS, type FileRequest, type PresignedGet, type PresignedPut } from "./uploads.schemas";
 
 // `message` names the failed operation for the log; the client sees publicMessage.
 export class UploadsServiceError extends InternalError {
@@ -21,9 +28,82 @@ export class UploadsServiceError extends InternalError {
 }
 
 /**
+ * Records one pending upload per file (all or none), then presigns a PUT for each.
+ * The object key is `uploads/<user id>/<upload id>.<ext>`.
+ */
+export async function createPresignedPutUrls(
+  db: Db,
+  storage: Storage,
+  userId: string,
+  files: FileRequest[],
+): Promise<PresignedPut[]> {
+  try {
+    const rows: NewUpload[] = files.map((file) => {
+      const id = randomUUID();
+      return {
+        id,
+        user_id: userId,
+        original_name: file.filename,
+        object_key: `uploads/${userId}/${id}.${CONTENT_TYPE_EXTENSIONS[file.content_type]}`,
+        content_type: file.content_type,
+        size_bytes: file.size_bytes,
+        status: "pending",
+      };
+    });
+    await insertUploads(db, rows);
+
+    // Awaited inside the try: a bare `return` of the promise would let an S3
+    // credential or signing failure escape this catch unclassified (a v2 bug).
+    return await Promise.all(
+      rows.map(async (row) => ({
+        upload_id: row.id!,
+        presigned_url: await storage.presignPut(row.object_key, row.content_type),
+        object_key: row.object_key,
+      })),
+    );
+  } catch (cause) {
+    throw new UploadsServiceError(
+      "Failed to generate presigned upload URLs",
+      cause,
+      ErrorCodes.UPLOADS_PRESIGN_FAILED,
+      "Upload URLs could not be issued. Please try again.",
+    );
+  }
+}
+
+/** Confirms the caller's pending uploads among `ids`; others are skipped. Returns the count. */
+export async function confirmUploads(db: Db, userId: string, ids: string[]): Promise<number> {
+  try {
+    return await confirmUploadsForUser(db, [...new Set(ids)], userId);
+  } catch (cause) {
+    throw new UploadsServiceError(
+      "Failed to confirm uploads",
+      cause,
+      ErrorCodes.UPLOADS_CONFIRM_FAILED,
+      "The uploads could not be confirmed. Please try again.",
+    );
+  }
+}
+
+export async function listUserUploads(db: Db, userId: string, options: { limit: number; cursor?: string }) {
+  try {
+    return await listConfirmedUploads(db, userId, options);
+  } catch (cause) {
+    if (cause instanceof ApiError) throw cause; // a bad cursor
+    throw new UploadsServiceError(
+      "Failed to list uploads",
+      cause,
+      ErrorCodes.UPLOADS_LIST_FAILED,
+      "Your uploads could not be retrieved.",
+    );
+  }
+}
+
+/**
  * A presigned GET for an upload, or undefined when there is no such upload. The
  * caller decides who may see it: the scum-photo route checks the record reference
- * first; the uploads route (3c-uploads) gates on requireRole("volunteer").
+ * first; GET /v1/uploads/{id}/url lets any volunteer see any upload (photos are
+ * shared record attachments), so it has no ownership check.
  */
 export async function getPresignedGetUrl(
   db: Db,
