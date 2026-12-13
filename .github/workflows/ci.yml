@@ -26,6 +26,22 @@ jobs:
       # version, generated types). No BASE_URL, so no live probes.
       - run: npm run contract
 
+  # Vitest against a real Postgres (Testcontainers; the runner provides Docker).
+  # Covers the Drizzle migrations today; v3 feature suites join as they land.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # matches the production image (node:22-slim)
+          cache: npm
+      - run: npm ci
+      # The old Prisma code is still in src/ until the v3 cutover and tsc needs it.
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm test
+
   # Builds the production image on every PR (proves the Dockerfile still works)
   # and pushes it to ECR on main, tagged <sha> and `main`. scripts/deploy.sh pulls it.
   #

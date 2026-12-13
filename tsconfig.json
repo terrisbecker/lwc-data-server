@@ -10,7 +10,7 @@
 "skipLibCheck": true,
 "forceConsistentCasingInFileNames": true
 },
-"include": ["src", "generated", "prisma"],
+"include": ["src", "scripts", "generated", "prisma"],
 "ts-node": {
   "files": true
 }
