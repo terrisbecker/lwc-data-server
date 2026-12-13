@@ -19,6 +19,7 @@ import { registerAuthRoutes } from "./routes/auth/auth.routes";
 import { registerPhosphateRoutes } from "./routes/phosphate/phosphate.routes";
 import { registerPmnRoutes } from "./routes/pmn/pmn.routes";
 import { registerUploadRoutes } from "./routes/uploads/uploads.routes";
+import { registerUserRoutes } from "./routes/users/users.routes";
 import { s3Storage, type Storage } from "./storage";
 
 export interface AppOptions {
@@ -122,6 +123,7 @@ export function createApp(options: AppOptions) {
   registerPmnRoutes(app);
   registerPhosphateRoutes(app);
   registerUploadRoutes(app);
+  registerUserRoutes(app);
 
   app.notFound(notFound);
   app.onError(onError);
