@@ -103,12 +103,12 @@ All 22 v2 operations are listed. None are removed.
 
 | v2 | v3 | Type | Notes |
 | --- | --- | --- | --- |
-| `sample_date` + `sample_time` | `sampled_on` + `sampled_at` | `"YYYY-MM-DD"` \| null, instant \| null | **[pending: pre-check §1]** Proposal: `sampled_on` is the Pacific local date, set whenever the date is known. `sampled_at` is set only when both date and time were recorded, so a date-only record never gets an invented time |
+| `sample_date` + `sample_time` | `sampled_on` + `sampled_at` | `"YYYY-MM-DD"` \| null, instant \| null | `sampled_on` is the Pacific local date, set whenever the date is known. `sampled_at` is set only when both date and time were recorded, so a date-only record never gets an invented time |
 | `barometeric_pressure` | `barometric_pressure` | number \| null | typo fixed |
-| `air_temperature`, `water_temperature`, `dissolved_oxygen`, `conductivity`, `total_dissolved_solids`, `secchi` | same names for now | number \| null | **[pending: LWC units]** Once units are confirmed, names gain a unit suffix (e.g. `air_temperature_c`) |
+| `air_temperature`, `water_temperature`, `dissolved_oxygen`, `conductivity`, `total_dissolved_solids`, `secchi` | same names for now | number \| null | Once units are confirmed, names gain a unit suffix (e.g. `air_temperature_c`) |
 | `ph`, `salt_ppt` | unchanged | number \| null | was string |
-| `aphanizomenon`, `dolichospermum`, `microcystis`, `planktothrix`, `raphidiopsis`, `woronichinia` | unchanged names | `"no"` \| `"yes"` \| `"elevated"` \| null | **[pending: pre-check §2a]**: existing values are mapped case-insensitively, and any others are listed in the migration |
-| `wind_speed` | **[pending: pre-check §2b]** | | Proposal: `wind_speed_mph` (number \| null) if the recorded values are numeric or ranges (a range stores its midpoint, and the original text moves to `general_comments`). Otherwise it stays text, with the reason documented |
+| `aphanizomenon`, `dolichospermum`, `microcystis`, `planktothrix`, `raphidiopsis`, `woronichinia` | unchanged names | `"no"` \| `"yes"` \| `"elevated"` \| null | Existing values ("Yes", "No", "Elevated") are mapped case-insensitively, and any others are listed in the migration |
+| `wind_speed` | unchanged | | `wind_speed_mph` stays as a string |
 | `wind_direction`, `weather`, `sampling_site`, `general_comments` | unchanged | string \| null | |
 | `photos` | unchanged | uuid[] | must reference existing uploads |
 | `has_scum`, `scum_photos` | unchanged | | scum rules unchanged (`PMN_SCUM_RULE_VIOLATION`) |
@@ -143,7 +143,7 @@ All 22 v2 operations are listed. None are removed.
 | JWT payload `roles: string[]` | `role: "volunteer" \| "admin"` |
 | User objects: no role | `role` included |
 | `POST` body `role` (optional, default `volunteer`) | unchanged |
-| `PATCH` can't change role | **[pending: your call]** Proposal: `PATCH` accepts `role` (a single column makes this a simple update) |
+| `PATCH` can't change role | `PATCH` accepts `role` (a single column makes this a simple update) |
 
 A user has exactly one role. If an account had several, the highest one is kept
 (`admin` > `volunteer`).
@@ -152,9 +152,9 @@ A user has exactly one role. If an account had several, the highest one is kept
 
 | # | Question | For | Proposed default |
 | --- | --- | --- | --- |
-| 1 | Units for `air_temperature`, `water_temperature`, `dissolved_oxygen`, `conductivity`, `total_dissolved_solids`, `secchi` | LWC | °C, °C, mg/L, µS/cm, mg/L, m, encoded as name suffixes |
-| 2 | `wind_speed` format | LWC + pre-check | numeric mph (see §4) |
-| 3 | Date-only PMN records | pre-check | `sampled_on` + nullable `sampled_at` (see §4) |
+| 1 | Units for `air_temperature`, `water_temperature`, `dissolved_oxygen`, `conductivity`, `total_dissolved_solids`, `secchi` | LWC | °C, °C, ppm, µS/cm, ppm, cm, encoded as name suffixes |
+| 2 | `wind_speed` format | LWC + pre-check | keep as string |
+| 3 | Date-only PMN records | pre-check | `sampled_on` + nullable `sampled_at` |
 | 4 | Cyanobacteria values outside no/yes/elevated | pre-check | map in the migration; list any that can't be mapped |
 | 5 | Allow `role` in `PATCH /v1/users/{id}` | you | yes |
 
@@ -170,15 +170,15 @@ A user has exactly one role. If an account had several, the highest one is kept
 
 ## 7. Client checklist
 
-- [ ] Change the base path: `/api/...` → `/v1/...`, and `/auth/login` → `/v1/auth/login`.
-- [ ] Update renamed paths: `pmn-records`, `phosphate-records`, `scum-photos/{id}/url`.
-- [ ] Read `data.user.role` (a string) instead of `data.user.roles` (an array).
-- [ ] Send and read snake_case everywhere: `?has_scum=`, `upload_ids`,
+- [x] Change the base path: `/api/...` → `/v1/...`, and `/auth/login` → `/v1/auth/login`.
+- [x] Update renamed paths: `pmn-records`, `phosphate-records`, `scum-photos/{id}/url`.
+- [x] Read `data.user.role` (a string) instead of `data.user.roles` (an array).
+- [x] Send and read snake_case everywhere: `?has_scum=`, `upload_ids`,
       `content_type`, `size_bytes`, `meta.expires_in_seconds`.
-- [ ] Parse decimals as numbers, not strings. Send numbers.
-- [ ] PMN: use `sampled_on` / `sampled_at` instead of `sample_date` / `sample_time`.
+- [x] Parse decimals as numbers, not strings. Send numbers.
+- [x] PMN: use `sampled_on` / `sampled_at` instead of `sample_date` / `sample_time`.
       Phosphate: use `measured_at`, `location_id`, `location`.
-- [ ] Rename `barometeric_pressure` → `barometric_pressure`.
-- [ ] Send cyanobacteria values as `no` / `yes` / `elevated`.
-- [ ] Follow `meta.next_cursor` until it's `null` when you need every record.
-- [ ] Error handling needs no changes (same shape, same codes).
+- [x] Rename `barometeric_pressure` → `barometric_pressure`.
+- [x] Send cyanobacteria values as `no` / `yes` / `elevated`.
+- [x] Follow `meta.next_cursor` until it's `null` when you need every record.
+- [x] Error handling needs no changes (same shape, same codes).
