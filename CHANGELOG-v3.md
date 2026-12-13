@@ -111,7 +111,7 @@ All 22 v2 operations are listed. None are removed.
 | `wind_speed` | unchanged | | `wind_speed_mph` stays as a string |
 | `wind_direction`, `weather`, `sampling_site`, `general_comments` | unchanged | string \| null | |
 | `photos` | unchanged | uuid[] | must reference existing uploads |
-| `has_scum`, `scum_photos` | unchanged | | scum rules unchanged (`PMN_SCUM_RULE_VIOLATION`) |
+| `has_scum`, `scum_photos` | unchanged | | scum rules unchanged (`PMN_SCUM_RULE_VIOLATION`), with one fix: a PATCH that sends non-empty `scum_photos` without `has_scum` now sets `has_scum` to `true`, as POST always did (v2 returned a 400 when the record had `has_scum: false`) |
 
 ### Phosphate records (`/v1/phosphate-records`)
 

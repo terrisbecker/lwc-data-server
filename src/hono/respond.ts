@@ -40,12 +40,22 @@ function envelope<T>(data: T, message?: string, meta?: Meta): SuccessEnvelope<T>
   return body;
 }
 
-export function ok<T>(c: Ctx, data: T, message?: string, meta?: Meta) {
-  return c.json(envelope(data, message, meta), 200);
+/** The envelope's type, with `meta` typed when one is passed (so typed routes can declare it). */
+type Enveloped<T, M extends Meta | undefined> = { data: T; message?: string } & (M extends Meta
+  ? { meta: M }
+  : {});
+
+export function ok<T, M extends Meta | undefined = undefined>(c: Ctx, data: T, message?: string, meta?: M) {
+  return c.json(envelope(data, message, meta) as Enveloped<T, M>, 200);
 }
 
-export function created<T>(c: Ctx, data: T, message?: string, meta?: Meta) {
-  return c.json(envelope(data, message, meta), 201);
+export function created<T, M extends Meta | undefined = undefined>(
+  c: Ctx,
+  data: T,
+  message?: string,
+  meta?: M,
+) {
+  return c.json(envelope(data, message, meta) as Enveloped<T, M>, 201);
 }
 
 /** 204 has no body, so it takes no message. X-Request-Id still goes out. */
