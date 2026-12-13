@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import type { Db } from "./db/index";
 import type { AppEnv } from "./hono/env";
 import { notFound, onError } from "./hono/errors";
 import { bodyLimit } from "./hono/middleware/body-limit";
@@ -14,8 +15,11 @@ import {
 } from "./hono/middleware/rate-limit";
 import { requestId } from "./hono/middleware/request-id";
 import { validationHook } from "./hono/validation";
+import { registerAuthRoutes } from "./routes/auth/auth.routes";
 
 export interface AppOptions {
+  /** The Drizzle client: src/db/index's shared one in production, one per test DB in tests. */
+  db: Db;
   /** Defaults from env; tests pass their own so files don't share counters. */
   apiRateLimit?: RateLimitConfig;
   loginRateLimit?: RateLimitConfig;
@@ -61,14 +65,17 @@ const CSP = {
  *   /v1/*            bodyLimit → 413 PAYLOAD_TOO_LARGE
  *   routes           defineRoute: requireRole → Zod validation → handler
  *   notFound/onError the JSON envelope for everything else
- *
- * Feature routes are added in step 3c.
  */
-export function createApp(options: AppOptions = {}) {
+export function createApp(options: AppOptions) {
   const trustHops = options.trustProxy ?? TRUST_PROXY;
+  const { db } = options;
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
 
   app.use("*", requestId);
+  app.use("*", async (c, next) => {
+    c.set("db", db);
+    await next();
+  });
   app.use("*", secureHeaders({ contentSecurityPolicy: CSP }));
   app.use(
     "*",
@@ -102,6 +109,8 @@ export function createApp(options: AppOptions = {}) {
     scheme: "bearer",
     bearerFormat: "JWT",
   });
+
+  registerAuthRoutes(app);
 
   app.notFound(notFound);
   app.onError(onError);

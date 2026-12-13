@@ -80,10 +80,9 @@ export function addTestRoutes(app: App): App {
   });
   app.openapi(deleteThing, (c) => noContent(c));
 
-  // Not in the spec: an unexpected failure, and a stand-in login route.
+  // Not in the spec: an unexpected failure.
   app.get("/v1/boom", () => {
     throw new Error("connect failed: postgres://lwc:hunter2@db/lwc password=hunter2");
   });
-  app.post("/v1/auth/login", (c) => c.json({ data: { token: "t" } }));
   return app;
 }

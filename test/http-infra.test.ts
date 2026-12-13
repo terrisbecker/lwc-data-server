@@ -3,8 +3,9 @@
  * error-code mapping, and the spec that defineRoute writes. Runs against a
  * test-only router (helpers/test-routes.ts); no database.
  */
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { createApp, type AppOptions } from "../src/app";
+import { createDb } from "../src/db/index";
 import { clientIp } from "../src/hono/middleware/rate-limit";
 import { addTestRoutes } from "./helpers/test-routes";
 import { bearer, mintToken } from "./helpers/auth";
@@ -12,9 +13,14 @@ import { bearer, mintToken } from "./helpers/auth";
 const ID = "3f0b6c2e-8d1a-4f6b-9a51-2c7e9e0d4b11";
 const PHOTO = "0b6c2e3f-8d1a-4f6b-9a51-2c7e9e0d4b11";
 
-function makeApp(options: AppOptions = {}) {
+// These routes never query; the client exists only to satisfy createApp.
+const unused = createDb(process.env.DATABASE_URL);
+afterAll(() => unused.pool.end());
+
+function makeApp(options: Partial<AppOptions> = {}) {
   return addTestRoutes(
     createApp({
+      db: unused.db,
       apiRateLimit: { windowMs: 60_000, max: 1000 },
       loginRateLimit: { windowMs: 60_000, max: 1000 },
       corsAllowedOrigins: ["https://lwc.example.org"],
@@ -167,8 +173,9 @@ describe("jwtAuth", () => {
   });
 
   it("is skipped on /v1/auth/*, so a stale token can't block login", async () => {
+    // No body: reaching validation (400) proves the token wasn't checked (401).
     const res = await app.request("/v1/auth/login", { method: "POST", headers: bearer("stale") });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(400);
   });
 });
 
@@ -319,9 +326,10 @@ describe("rate limits", () => {
       apiRateLimit: { windowMs: 60_000, max: 1 },
       loginRateLimit: { windowMs: 60_000, max: 2 },
     });
+    // No body, so each attempt stops at validation (400) without touching the DB.
     const login = () => app.request("/v1/auth/login", { method: "POST" });
-    expect((await login()).status).toBe(200);
-    expect((await login()).status).toBe(200);
+    expect((await login()).status).toBe(400);
+    expect((await login()).status).toBe(400);
     expect((await login()).status).toBe(429);
     // Login attempts didn't use the /v1 allowance.
     expect((await app.request(`/v1/things/${ID}`)).status).toBe(200);

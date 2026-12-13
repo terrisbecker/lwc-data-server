@@ -14,7 +14,7 @@ import { errorEnvelope } from "../schemas/common";
  *     so clients and Schemathesis see every status the route can return. A route's
  *     own `responses` entry for the same status wins.
  */
-export type RouteDefinition = Omit<RouteConfig, "middleware" | "security"> & { role?: Role };
+export type RouteDefinition = Omit<RouteConfig, "middleware"> & { role?: Role };
 
 const error = (description: string) => ({
   description,

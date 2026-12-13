@@ -13,6 +13,7 @@ if (!process.env.JWT_SECRET) {
   );
 }
 const JWT_SECRET: string = process.env.JWT_SECRET;
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? "8h";
 
 /** What POST /v1/auth/login signs. */
 export interface JwtPayload {
@@ -21,6 +22,19 @@ export interface JwtPayload {
   role: Role;
   iat?: number;
   exp?: number;
+}
+
+/**
+ * Signs a login token. Lives beside the verifier so the algorithm, secret and
+ * claim shape are defined once.
+ */
+export function signToken(user: { id: string; email: string; role: Role }): string {
+  const claims: Omit<JwtPayload, "iat" | "exp"> = { sub: user.id, email: user.email, role: user.role };
+  // @types/jsonwebtoken types expiresIn as a branded ms string; any ms duration works.
+  return jwt.sign(claims, JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"],
+  });
 }
 
 /** A verified token whose claims aren't the v3 shape (e.g. a v2 `roles[]` token). */
