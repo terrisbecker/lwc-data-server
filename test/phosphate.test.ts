@@ -6,9 +6,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, t
 import { createApp } from "../src/app";
 import { createDb, type Db } from "../src/db/index";
 import { locations, phosphateRecords, uploads, userAccounts } from "../src/db/schema";
-import type { Storage } from "../src/storage";
 import { bearer, mintToken } from "./helpers/auth";
 import { migratedDb } from "./helpers/db";
+import { stubStorage } from "./helpers/storage";
 
 const OWNER = "00000000-0000-4000-8000-0000000000b1";
 const PHOTO = "00000000-0000-4000-8000-00000000c001";
@@ -25,7 +25,7 @@ let db: Db;
 let end: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
 
-const storage: Storage = { presignGet: async (key) => `https://s3.test/${key}` };
+const storage = stubStorage();
 const volunteer = bearer(mintToken("volunteer"));
 const admin = bearer(mintToken("admin"));
 
