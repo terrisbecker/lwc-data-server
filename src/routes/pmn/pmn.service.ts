@@ -1,10 +1,11 @@
 import type { Db } from "../../db/index";
 import type { NewPmnRecord, PmnRecord } from "../../db/schema";
 import { ApiError, BadRequestError, InternalError } from "../../http/api.error";
+import { invalidField } from "../../hono/validation";
 import { ErrorCodes, type ErrorCode } from "../../http/error.codes";
 import type { Storage } from "../../storage";
 import { findUploadsByIds } from "../uploads/uploads.queries";
-import { getPresignedGetUrl } from "../uploads/uploads.service";
+import { assertPhotosExist, getPresignedGetUrl } from "../uploads/uploads.service";
 import type { PresignedGet } from "../uploads/uploads.schemas";
 import {
   deletePmnRecordById,
@@ -36,14 +37,6 @@ export class PmnValidationError extends BadRequestError {
     super(message, { code: ErrorCodes.PMN_SCUM_RULE_VIOLATION, details });
     this.name = "PmnValidationError";
   }
-}
-
-/** A 400 INVALID_FIELD shaped like the validator's: `{ field, errors: [{ field, message }] }`. */
-function invalidField(field: string, errors: { field: string; message: string }[]): BadRequestError {
-  return new BadRequestError(errors[0]!.message, {
-    code: ErrorCodes.INVALID_FIELD,
-    details: { field, errors },
-  });
 }
 
 type Operation = "create" | "update";
@@ -102,24 +95,6 @@ function resolveSampledOn(body: DateFields, existing: DateFields = {}): string |
     throw invalidField("sampled_on", [{ field: "sampled_on", message }]);
   }
   return sampledOn;
-}
-
-// ---------- photos ----------
-
-/** Every id in a body's `photos` must be an existing upload (any status). */
-async function assertPhotosExist(db: Db, photos: string[] | undefined, op: Operation): Promise<void> {
-  if (!photos || photos.length === 0) return;
-  let found;
-  try {
-    found = await findUploadsByIds(db, [...new Set(photos)]);
-  } catch (cause) {
-    throw writeFailed(op, cause);
-  }
-  const known = new Set(found.map((u) => u.id));
-  const errors = photos.flatMap((id, i) =>
-    known.has(id) ? [] : [{ field: `photos.${i}`, message: `photos.${i} must be an existing upload` }],
-  );
-  if (errors.length > 0) throw invalidField("photos", errors);
 }
 
 // ---------- scum ----------
@@ -211,7 +186,7 @@ async function prepare(
   const hasScum = await validateScum(db, merged, input.has_scum !== undefined);
   if (hasScum !== undefined) values.has_scum = hasScum;
 
-  await assertPhotosExist(db, input.photos, op);
+  await assertPhotosExist(db, input.photos, (cause) => writeFailed(op, cause));
   return values;
 }
 

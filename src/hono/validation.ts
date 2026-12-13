@@ -158,3 +158,15 @@ export const validationHook: Hook<unknown, AppEnv, string, unknown> = (result) =
     throw toValidationError(result.target as Target, result.error, input);
   }
 };
+
+/**
+ * A 400 INVALID_FIELD for a rule only a service can check (an unknown upload id, a
+ * date that disagrees with another field), shaped like the hook's:
+ * `{ field, errors: [{ field, message }] }`. The first message is the public one.
+ */
+export function invalidField(field: string, errors: FieldError[]): BadRequestError {
+  return new BadRequestError(errors[0]!.message, {
+    code: ErrorCodes.INVALID_FIELD,
+    details: { field, errors },
+  });
+}
