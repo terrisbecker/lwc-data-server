@@ -16,10 +16,14 @@ import {
 import { requestId } from "./hono/middleware/request-id";
 import { validationHook } from "./hono/validation";
 import { registerAuthRoutes } from "./routes/auth/auth.routes";
+import { registerPmnRoutes } from "./routes/pmn/pmn.routes";
+import { s3Storage, type Storage } from "./storage";
 
 export interface AppOptions {
   /** The Drizzle client: src/db/index's shared one in production, one per test DB in tests. */
   db: Db;
+  /** Presigned S3 URLs. Defaults to s3Storage() (needs AWS_REGION, S3_BUCKET_NAME); tests pass a stub. */
+  storage?: Storage;
   /** Defaults from env; tests pass their own so files don't share counters. */
   apiRateLimit?: RateLimitConfig;
   loginRateLimit?: RateLimitConfig;
@@ -69,11 +73,13 @@ const CSP = {
 export function createApp(options: AppOptions) {
   const trustHops = options.trustProxy ?? TRUST_PROXY;
   const { db } = options;
+  const storage = options.storage ?? s3Storage();
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
 
   app.use("*", requestId);
   app.use("*", async (c, next) => {
     c.set("db", db);
+    c.set("storage", storage);
     await next();
   });
   app.use("*", secureHeaders({ contentSecurityPolicy: CSP }));
@@ -111,6 +117,7 @@ export function createApp(options: AppOptions) {
   });
 
   registerAuthRoutes(app);
+  registerPmnRoutes(app);
 
   app.notFound(notFound);
   app.onError(onError);
