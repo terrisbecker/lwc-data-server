@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { UPLOAD_STATUSES } from "../../db/schema";
 import { paginationQuery } from "../../http/pagination";
-import { envelope, instantOut, listEnvelope } from "../../schemas/common";
+import { envelope, instantOut, listEnvelope, text } from "../../schemas/common";
 import { GET_EXPIRY_SECONDS, PUT_EXPIRY_SECONDS } from "../../storage";
 
 /** Uploads (CHANGELOG-v3.md §4 "Uploads"): v2's camelCase keys are snake_case now. */
@@ -44,7 +44,7 @@ export const presignRequest = z
     files: z
       .array(
         z.strictObject({
-          filename: z.string(),
+          filename: text(),
           content_type: uploadContentType,
           size_bytes: z.int().min(1).max(MAX_UPLOAD_BYTES),
         }),

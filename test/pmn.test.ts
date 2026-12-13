@@ -293,6 +293,7 @@ describe("POST /v1/pmn-records", () => {
     ["the v2 misspelling", { barometeric_pressure: 1000 }, "INVALID_FIELD", "barometeric_pressure"],
     ["a v2 enum value", { microcystis: "Yes" }, "INVALID_FIELD", "microcystis"],
     ["a null array", { photos: null }, "INVALID_FIELD", "photos"],
+    ["a NUL character", { general_comments: "a\u0000b" }, "INVALID_FIELD", "general_comments"],
   ])("%s → 400 %s", async (_name, body, code, field) => {
     const res = await create(body);
     expect(res.status).toBe(400);
@@ -501,8 +502,11 @@ describe("spec", () => {
     expect(paths["/v1/pmn-records/{id}"]!.delete!["x-required-role"]).toBe("admin");
     expect(paths["/v1/scum-photos/{id}/url"]!.get!["x-required-role"]).toBeUndefined();
     expect(Object.keys(paths["/v1/pmn-records/{id}"]!.patch!.responses).sort()).toEqual([
-      "200", "400", "401", "403", "404", "429", "500",
+      "200", "400", "401", "403", "404", "413", "415", "429", "500",
     ]);
+    const record = (doc.components?.schemas as Json).PmnRecord.properties;
+    expect(record.sampled_at.type).toEqual(["string", "null"]);
+    expect(record.sampled_on.type).toEqual(["string", "null"]);
     for (const name of ["PmnRecord", "PmnInput", "CyanoLevel", "PresignedGet"]) {
       expect(doc.components?.schemas).toHaveProperty(name);
     }

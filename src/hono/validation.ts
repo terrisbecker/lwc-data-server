@@ -5,8 +5,8 @@ import { ErrorCodes } from "../http/error.codes";
 import type { AppEnv } from "./env";
 
 /**
- * The port of fromValidatorError (src/openapi/validator.ts): maps a failed Zod
- * request validation to the standard 400 envelope.
+ * Maps a failed Zod request validation to the standard 400 envelope (the codes
+ * and messages v2's express-openapi-validator mapping produced).
  *
  *   - a bad UUID in a path parameter          → INVALID_ID "Invalid id"
  *   - a bad UUID anywhere else                → INVALID_ID "<field> must be a UUID"
@@ -57,6 +57,8 @@ function describe(issue: Issue, field: string): string {
     case "invalid_value":
       return `${field} must be one of: ${issue.values.map((v) => JSON.stringify(v)).join(", ")}`;
     case "invalid_format":
+      // A schema's own pattern (e.g. `text`'s no-NUL rule) carries its message.
+      if (issue.format === "regex") return `${field} ${issue.message}`;
       return `${field} must be ${FORMAT_LABEL[issue.format] ?? `a valid ${issue.format}`}`;
     case "too_small":
       return `${field} must be at least ${String(issue.minimum)}${sizeUnit(issue.origin)}`;

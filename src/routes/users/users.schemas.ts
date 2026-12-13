@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { paginationQuery } from "../../http/pagination";
-import { envelope, instantOut, listEnvelope, role } from "../../schemas/common";
+import { envelope, instantOut, listEnvelope, role, text } from "../../schemas/common";
 
 /** Users (CHANGELOG-v3.md §4 "Users and login"): every user now carries one `role`. */
 
@@ -18,18 +18,18 @@ export const user = z
 
 export const userCreate = z
   .strictObject({
-    email: z.string().min(1),
-    password: z.string().min(1),
-    name: z.string().nullable().optional(),
+    email: text().min(1),
+    password: text().min(1),
+    name: text().nullable().optional(),
     role: role.optional().openapi({ description: "Defaults to `volunteer`." }),
   })
   .openapi("UserCreate");
 
 export const userUpdate = z
   .strictObject({
-    email: z.string().min(1).optional(),
-    password: z.string().min(1).optional(),
-    name: z.string().nullable().optional(),
+    email: text().min(1).optional(),
+    password: text().min(1).optional(),
+    name: text().nullable().optional(),
     is_active: z.boolean().optional(),
     role: role.optional(),
   })

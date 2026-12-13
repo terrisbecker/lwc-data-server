@@ -191,7 +191,7 @@ describe("spec", () => {
     const op = (doc.paths as Record<string, Record<string, Record<string, unknown>>>)["/v1/auth/login"]!.post!;
     expect(op["x-required-role"]).toBeUndefined();
     expect(op.security).toEqual([]);
-    expect(Object.keys(op.responses as object).sort()).toEqual(["200", "400", "401", "403", "429", "500"]);
+    expect(Object.keys(op.responses as object).sort()).toEqual(["200", "400", "401", "403", "413", "415", "429", "500"]);
     expect(doc.components?.schemas).toHaveProperty("LoginRequest");
     expect(doc.components?.schemas).toHaveProperty("LoginResult");
   });

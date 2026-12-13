@@ -24,7 +24,7 @@ export const paginationQuery = z.object({
     .max(MAX_LIMIT)
     .default(DEFAULT_LIMIT)
     .openapi({ type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT }),
-  cursor: z.string().optional().openapi({ description: "meta.next_cursor from the previous page" }),
+  cursor: z.string().min(1).optional().openapi({ description: "meta.next_cursor from the previous page" }),
 });
 
 export type KeyValue = string | Date | null;

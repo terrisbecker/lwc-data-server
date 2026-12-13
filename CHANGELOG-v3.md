@@ -34,6 +34,8 @@ What doesn't change: the response envelope, the error shape and codes, auth via
 | Lists | Every row, `meta.count` | Cursor pagination, see below |
 | Free-text categories | Strings such as `"Yes"` / `"elevated"` | Enums with fixed lowercase values |
 | Upload ids in arrays | `photos` unvalidated strings | `photos` and `scum_photos` must be UUIDs of existing uploads |
+| Request bodies | A missing body could reach validation as `400` | POST/PATCH need `Content-Type: application/json`; without it (or with no body) → `415 UNSUPPORTED_MEDIA_TYPE`, after the auth check |
+| Text fields | A NUL character (`\u0000`) caused a `500` | `400 INVALID_FIELD` ("… must not contain NUL characters") |
 
 **Unchanged**
 
@@ -51,7 +53,8 @@ What doesn't change: the response envelope, the error shape and codes, auth via
 Every list endpoint takes:
 
 - `?limit=`: 1–1000, default 100.
-- `?cursor=`: an opaque string. Pass back `meta.next_cursor` unchanged.
+- `?cursor=`: an opaque string. Pass back `meta.next_cursor` unchanged. Any other
+  value (including an empty one) → `400 INVALID_FIELD` on `query.cursor`.
 
 `meta.next_cursor` is `null` on the last page. `meta.count` is the number of items
 **on this page**. Ordering is stable (documented per endpoint), so paging is

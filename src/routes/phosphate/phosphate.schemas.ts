@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { paginationQuery } from "../../http/pagination";
-import { dateOnly, decimal, envelope, instant, instantOut, listEnvelope, uuidArray } from "../../schemas/common";
+import { dateOnly, decimal, envelope, instant, instantOut, listEnvelope, text, uuidArray } from "../../schemas/common";
 
 /** Phosphate records (CHANGELOG-v3.md §4 "Phosphate records"). */
 
@@ -30,10 +30,10 @@ const writable = {
   location_id: z.uuid().openapi({ description: describe.location_id }),
   measured_at: instant.openapi({ description: describe.measured_at }),
   analysis_date: dateOnly.openapi({ description: describe.analysis_date }),
-  analyte_id: z.string().max(50).openapi({ description: describe.analyte_id }),
+  analyte_id: text().max(50).openapi({ description: describe.analyte_id }),
   analyte_level: decimal.openapi({ description: describe.analyte_level }),
-  unit: z.string().max(50).openapi({ description: describe.unit }),
-  notes: z.string().nullable(),
+  unit: text().max(50).openapi({ description: describe.unit }),
+  notes: text().nullable(),
   photos: uuidArray.openapi({ description: describe.photos }),
 };
 

@@ -1,8 +1,8 @@
-import type { Request, Response } from "express";
+import type { Context } from "hono";
+import { version } from "../../../package.json";
+import { API_RATE_LIMIT } from "../../hono/middleware/rate-limit";
+import { PUBLIC_BASE_URL } from "../../openapi/document";
 import { LOGO_ASCII, LOGO_SVG } from "./logo";
-import { version } from "../../package.json";
-import { SPEC_SERVER_URL } from "../openapi/spec";
-import { API_RATE_LIMIT } from "../middleware/rate.limit";
 
 /**
  * GET / — a plain front page for people who open the API root in a browser or
@@ -14,7 +14,7 @@ import { API_RATE_LIMIT } from "../middleware/rate.limit";
  * variant needs no escaping beyond the hand-written markup below.
  */
 
-const BASE = SPEC_SERVER_URL;
+const BASE = PUBLIC_BASE_URL;
 const REPO = "https://github.com/terrisbecker/lwc-data-server";
 
 const HEADING = "L A C A M A S   W A T E R S H E D   C O U N C I L";
@@ -39,9 +39,9 @@ function windowLabel(ms: number): string {
 }
 
 const EXAMPLES = [
-  `curl ${BASE}/api/pmn/combined-field-data`,
-  `curl ${BASE}/api/pmn/combined-field-data?hasScum=true`,
-  `curl ${BASE}/api/phosphate-data`,
+  `curl ${BASE}/v1/pmn-records`,
+  `curl ${BASE}/v1/pmn-records?has_scum=true`,
+  `curl ${BASE}/v1/phosphate-records?limit=10`,
 ];
 
 const LINKS: Array<[label: string, url: string]> = [
@@ -57,7 +57,7 @@ function body(withLinks: boolean): string {
   const wrap = withLinks ? link : (url: string) => url;
   return [
     "Reading data is free. No account or API key is required.",
-    `Request rates are limited to ${API_RATE_LIMIT.max} per ${windowLabel(API_RATE_LIMIT.windowMs)} per IP address.`,
+    `Requests to /v1 are limited to ${API_RATE_LIMIT.max} per ${windowLabel(API_RATE_LIMIT.windowMs)} per IP address.`,
     "",
     " Examples:",
     ...EXAMPLES.map((cmd) => {
@@ -96,10 +96,8 @@ ${LOGO_SVG}
 </html>
 `;
 
-export function home(_req: Request, res: Response): void {
-  res.format({
-    "text/plain": () => res.send(TEXT),
-    "text/html": () => res.send(HTML),
-    default: () => res.type("text/plain").send(TEXT),
-  });
+/** HTML when the client asks for it (browsers do), plain text otherwise (curl sends *\/*). */
+export function home(c: Context) {
+  c.header("Vary", "Accept");
+  return /\btext\/html\b/.test(c.req.header("accept") ?? "") ? c.html(HTML) : c.text(TEXT);
 }

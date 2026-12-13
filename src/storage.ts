@@ -18,7 +18,7 @@ export interface Storage {
 }
 
 /**
- * The S3-backed Storage. Like v2's src/s3.ts it fails closed: createApp calls this
+ * The S3-backed Storage. It fails closed: createApp calls this
  * at startup when no Storage is passed, so a missing AWS_REGION or S3_BUCKET_NAME
  * stops the server rather than failing the first download.
  */

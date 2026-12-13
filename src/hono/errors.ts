@@ -18,6 +18,16 @@ export function payloadTooLarge(cause?: unknown): ApiError {
   });
 }
 
+/** The 415 for a body route called without a JSON body (requireJsonBody and Hono's validator). */
+export function unsupportedMediaType(cause?: unknown): ApiError {
+  return new ApiError("Request media type rejected", {
+    status: 415,
+    code: ErrorCodes.UNSUPPORTED_MEDIA_TYPE,
+    publicMessage: "The request body must be application/json.",
+    cause,
+  });
+}
+
 /**
  * Hono's own 4xx. The validators throw these before a route's hook can run:
  * malformed JSON (400) and a body whose media type the route doesn't accept (415).
@@ -25,14 +35,7 @@ export function payloadTooLarge(cause?: unknown): ApiError {
  */
 function fromHttpException(err: HTTPException): ApiError {
   if (err.status === 413) return payloadTooLarge(err);
-  if (err.status === 415) {
-    return new ApiError("Request media type rejected", {
-      status: 415,
-      code: ErrorCodes.UNSUPPORTED_MEDIA_TYPE,
-      publicMessage: "The request body must be application/json.",
-      cause: err,
-    });
-  }
+  if (err.status === 415) return unsupportedMediaType(err);
   if (err.status === 400 && /malformed json/i.test(err.message)) {
     return new ApiError("Request body is not valid JSON", {
       status: 400,

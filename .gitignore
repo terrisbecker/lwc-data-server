@@ -9,9 +9,6 @@ dist/
 .env.*
 !.env.example
 
-# prisma generated client
-/generated/prisma
-
 # logs
 *.log
 

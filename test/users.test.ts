@@ -112,11 +112,20 @@ describe("POST /v1/users", () => {
     ["empty password", { email: "a@b.c", password: "" }, "MISSING_FIELD", "password"],
     ["an unknown role", { email: "a@b.c", password: "x", role: "owner" }, "INVALID_FIELD", "role"],
     ["v2 roles[]", { email: "a@b.c", password: "x", roles: ["admin"] }, "INVALID_FIELD", "roles"],
+    ["a NUL in the email", { email: "a\u0000@b.c", password: "x" }, "INVALID_FIELD", "email"],
     ["is_active on create", { email: "a@b.c", password: "x", is_active: false }, "INVALID_FIELD", "is_active"],
   ])("%s → 400 %s", async (_name, body, code, field) => {
     const res = await create(body);
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({ code, details: { field } });
+  });
+
+  it("a NUL character names the rule", async () => {
+    const res = await create({ email: "a\u0000@b.c", password: "x" });
+    expect(res.body.error).toMatchObject({
+      code: "INVALID_FIELD",
+      message: "email must not contain NUL characters",
+    });
   });
 
   it("volunteer → 403, guest → 401, both before validation", async () => {
@@ -294,7 +303,7 @@ describe("spec", () => {
       expect(paths[path]![method]!["x-required-role"]).toBe("admin");
     }
     expect(Object.keys(paths["/v1/users/{id}"]!.patch!.responses).sort()).toEqual([
-      "200", "400", "401", "403", "404", "409", "429", "500",
+      "200", "400", "401", "403", "404", "409", "413", "415", "429", "500",
     ]);
     const userSchema = (doc.components?.schemas as Json).User;
     expect(userSchema.required).toContain("role");

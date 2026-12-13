@@ -22,6 +22,13 @@
 # Migrations are not rolled back: if the new container fails its health check, the
 # previous one is restarted against the already-migrated schema (same as before).
 #
+# The v3 cutover is the exception: a database still on the Prisma (v2) migrations
+# must be baselined once before the first v3 deploy, or the migrate step fails on
+# "schema already exists" (Step 4 of .claude/notes/stack-migration-plan.md):
+#   docker run --rm --env-file .env <image> node dist/scripts/baseline.js
+# and the v2 container can't run against the migrated schema, so roll back from the
+# RDS snapshot, not by redeploying an older image.
+#
 # ---------------------------------------------------------------------------------
 # One-time setup (AWS + server)
 # ---------------------------------------------------------------------------------
@@ -50,6 +57,9 @@
 #   8. Cutover from PM2: run this script once; when healthy:
 #        pm2 delete lwc-data-server && pm2 save && pm2 unstartup   # follow its printed command
 #      then free disk: rm -rf node_modules dist generated in the old checkout.
+#   9. The image verifies the RDS certificate with the CA bundle it ships
+#      (DATABASE_SSL_CA=/app/certs/rds-global-bundle.pem). Don't set DATABASE_SSL=false
+#      in the prod .env.
 # ---------------------------------------------------------------------------------
 set -euo pipefail
 
@@ -105,12 +115,12 @@ fi
 
 run_once() { docker run --rm --env-file "$ENV_FILE" "$IMAGE" "$@"; }
 
-echo "==> prisma migrate deploy"   # idempotent
-run_once npx prisma migrate deploy
+echo "==> migrate"                # idempotent; all pending migrations in one transaction
+run_once node dist/scripts/migrate.js
 
 if [ "$RUN_SEED" = true ]; then
   echo "==> seed"                  # idempotent
-  run_once node dist/prisma/seed.js
+  run_once node dist/scripts/seed.js
 fi
 
 echo "==> Swap container"

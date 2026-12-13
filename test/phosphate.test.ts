@@ -212,6 +212,7 @@ describe("POST /v1/phosphate-records", () => {
     ["a fractional case number", { ...VALID, lab_case_file_number: 1.5 }, "INVALID_FIELD", "lab_case_file_number"],
     ["a case number past int32", { ...VALID, lab_case_file_number: 2 ** 31 }, "INVALID_FIELD", "lab_case_file_number"],
     ["a 51-character unit", { ...VALID, unit: "u".repeat(51) }, "INVALID_FIELD", "unit"],
+    ["a NUL in notes", { ...VALID, notes: "\u0000" }, "INVALID_FIELD", "notes"],
   ])("%s → 400 %s", async (_name, body, code, field) => {
     const res = await create(body);
     expect(res.status).toBe(400);

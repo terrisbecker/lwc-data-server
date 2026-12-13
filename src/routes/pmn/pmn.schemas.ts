@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { CYANO_LEVELS } from "../../db/schema";
 import { paginationQuery } from "../../http/pagination";
-import { boolQuery, dateOnly, decimal, envelope, instant, instantOut, listMeta, uuidArray } from "../../schemas/common";
+import { boolQuery, dateOnly, decimal, text as textSchema, envelope, instant, listMeta, nullableInstantOut, uuidArray } from "../../schemas/common";
 
 /** PMN records (CHANGELOG-v3.md §4 "PMN records"). */
 
@@ -11,7 +11,7 @@ export const cyanoLevel = z
   .enum(CYANO_LEVELS)
   .openapi("CyanoLevel", { description: "Cyanobacteria genus abundance." });
 
-const text = z.string();
+const text = textSchema();
 
 // Field descriptions, shared by the record and the input schema.
 const describe = {
@@ -64,7 +64,7 @@ export const pmnRecord = z
   .object({
     id: z.uuid(),
     ...writable,
-    sampled_at: instantOut.nullable().openapi({ description: describe.sampled_at }),
+    sampled_at: nullableInstantOut.openapi({ description: describe.sampled_at }),
   })
   .openapi("PmnRecord", {
     description:

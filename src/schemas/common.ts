@@ -23,6 +23,25 @@ export const instantOut = z
   .pipe(z.string())
   .openapi({ type: "string", format: "date-time", example: "2026-07-14T17:30:00.000Z" });
 
+/**
+ * A nullable instant as returned by the API. Its own schema, not
+ * `instantOut.nullable()`: instantOut's explicit `type: "string"` override would
+ * hide the null from the spec.
+ */
+export const nullableInstantOut = z
+  .date()
+  .nullable()
+  .transform((d) => (d === null ? null : d.toISOString()))
+  .pipe(z.string().nullable())
+  .openapi({ type: ["string", "null"], format: "date-time", example: "2026-07-14T17:30:00.000Z" });
+
+/**
+ * Free text from a client. Postgres can't store U+0000 in a text column, so a NUL
+ * character is a 400 here rather than a 500 from the database. A `pattern`, so the
+ * spec (and Schemathesis) see the rule.
+ */
+export const text = () => z.string().regex(/^[^\u0000]*$/, { message: "must not contain NUL characters" });
+
 /** A decimal as a JSON number. A numeric string ("7.2") is rejected. */
 export const decimal = z.number();
 

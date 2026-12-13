@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Db } from "../../db/index";
-import { ApiError, InternalError } from "../../http/api.error";
+import { ApiError, InternalError, UnauthorizedError } from "../../http/api.error";
+import { rootCause } from "../../db/errors";
 import { invalidField } from "../../hono/validation";
 import { ErrorCodes, type ErrorCode } from "../../http/error.codes";
 import type { Storage } from "../../storage";
@@ -62,6 +63,12 @@ export async function createPresignedPutUrls(
       })),
     );
   } catch (cause) {
+    // A valid token whose account has since been deleted: the upload's user_id
+    // foreign key fails. The token no longer identifies anyone, so it is a 401
+    // like any invalid token (jwtAuth is stateless and can't see the deletion).
+    if ((rootCause(cause) as { code?: unknown }).code === "23503") {
+      throw new UnauthorizedError("Unauthorized", { code: ErrorCodes.TOKEN_INVALID, cause });
+    }
     throw new UploadsServiceError(
       "Failed to generate presigned upload URLs",
       cause,
