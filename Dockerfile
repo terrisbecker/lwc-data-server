@@ -40,8 +40,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 # dist/ holds dist/src (the app), dist/scripts (migrate, baseline, seeds) and
 # dist/package.json (read by the front page for the version).
 COPY --from=build /app/dist ./dist
-# The seed reads its CSV relative to its own __dirname.
-COPY scripts/seed-data/pmn-records.csv ./dist/scripts/seed-data/pmn-records.csv
+# The PMN seed CSV is deliberately not shipped: production data comes from the
+# v2 database, so seed.js here only seeds the admin user.
 # Migrations for dist/scripts/migrate.js, resolved from the working directory.
 COPY drizzle ./drizzle
 # Served by GET /openapi.yaml, read from the working directory; boot fails if missing.

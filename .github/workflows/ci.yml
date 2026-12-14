@@ -81,8 +81,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node dist/scripts/migrate.js
-      - run: node dist/scripts/seed.js
-      - run: node dist/scripts/seed-locations.js
+      # Via tsx: the PMN seed CSV lives in scripts/ and isn't part of dist/.
+      - run: npm run seed
+      - run: npm run seed:locations
       - name: Start the app
         run: |
           nohup node dist/src/index.js > app.log 2>&1 &

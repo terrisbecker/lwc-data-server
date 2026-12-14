@@ -1,16 +1,16 @@
 /**
  * Seeds the admin user and, into an empty table, the PMN records from
- * scripts/seed-data/pmn-records.csv. Idempotent.
+ * scripts/seed-data/pmn-records.csv when that file exists. Idempotent.
  *
  *   npm run seed                     (dev, via tsx)
- *   node dist/scripts/seed.js        (in the image)
+ *   node dist/scripts/seed.js        (in the image: admin user only, the CSV isn't shipped)
  *
  * Needs ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD. An existing account with that
  * email keeps its password but is (re)set to role admin, so re-running the seed
  * restores admin access if the last admin was demoted.
  */
 import "dotenv/config";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { count, sql } from "drizzle-orm";
 import { createDb } from "../src/db/index";
@@ -19,7 +19,7 @@ import { CYANO_LEVELS, pmnRecords, userAccounts, type CyanoLevel } from "../src/
 import { hashPassword } from "../src/routes/auth/password";
 import { parseCSV } from "./seed-data/csv";
 
-// Next to this file in dev (scripts/) and in the image (dist/scripts/).
+// Next to this file in dev (scripts/). Not copied to dist/, so absent in the image.
 const CSV_PATH = path.join(__dirname, "seed-data", "pmn-records.csv");
 
 const text = (v: string | undefined) => (v?.trim() ? v.trim() : null);
@@ -115,6 +115,8 @@ async function main(): Promise<void> {
     const [{ n }] = (await db.select({ n: count() }).from(pmnRecords)) as [{ n: number }];
     if (n > 0) {
       console.log(`Skipping the PMN CSV: ${n} records already exist.`);
+    } else if (!existsSync(CSV_PATH)) {
+      console.log(`Skipping the PMN CSV: ${CSV_PATH} not found.`);
     } else {
       console.log("Seeding PMN records from CSV...");
       // Header is line 1, so data row i is line i + 2 (for error messages).
