@@ -9,7 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  contract:
+  # Build, typecheck, and the contract: openapi.yaml is generated from the routes,
+  # so re-emitting it must change nothing, and it must lint clean.
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,29 +20,90 @@ jobs:
           node-version: 22 # matches the production image (node:22-slim)
           cache: npm
       - run: npm ci
-      # The generated client is gitignored and `tsc` needs it. No database is
-      # contacted; prisma.config.ts only reads DATABASE_URL, which may be unset.
-      - run: npx prisma generate
       - run: npm run build
-      # openapi:lint + static drift check (routes, roles, validate, error codes,
-      # version, generated types). No BASE_URL, so no live probes.
-      - run: npm run contract
+      - run: npm run typecheck
+      - run: npm run openapi:emit
+      - name: openapi.yaml is up to date
+        run: |
+          git diff --exit-code openapi.yaml || {
+            echo "::error file=openapi.yaml::openapi.yaml is stale. Run npm run openapi:emit and commit it."
+            exit 1
+          }
+      - run: npm run openapi:lint
 
   # Vitest against a real Postgres (Testcontainers; the runner provides Docker).
-  # Covers the Drizzle migrations today; v3 feature suites join as they land.
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22 # matches the production image (node:22-slim)
+          node-version: 22
           cache: npm
       - run: npm ci
-      # The old Prisma code is still in src/ until the v3 cutover and tsc needs it.
-      - run: npx prisma generate
-      - run: npm run typecheck
       - run: npm test
+
+  # Property-based testing of the running app against openapi.yaml: a fresh
+  # database, migrated and seeded, then every operation fuzzed with an admin token.
+  # Settings and the documented exceptions are in schemathesis.toml.
+  schemathesis:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lwc
+          POSTGRES_PASSWORD: lwc
+          POSTGRES_DB: lwc_data
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lwc -d lwc_data"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://lwc:lwc@localhost:5432/lwc_data
+      DATABASE_SSL: "false"
+      JWT_SECRET: ci-only-not-a-secret-0123456789abcdef
+      PORT: "3001"
+      RATE_LIMIT_MAX: "1000000"
+      ADMIN_SEED_EMAIL: admin@example.org
+      ADMIN_SEED_PASSWORD: ci-only-password
+      # Presigned URLs are signed locally and never used, so dummy credentials do.
+      AWS_REGION: us-east-1
+      S3_BUCKET_NAME: ci-bucket
+      AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
+      AWS_SECRET_ACCESS_KEY: ci-only-dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/scripts/migrate.js
+      # Via tsx: the PMN seed CSV lives in scripts/ and isn't part of dist/.
+      - run: npm run seed
+      - run: npm run seed:locations
+      - name: Start the app
+        run: |
+          nohup node dist/src/index.js > app.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fs http://localhost:3001/health >/dev/null && exit 0; sleep 1; done
+          cat app.log; exit 1
+      - name: Schemathesis
+        run: |
+          TOKEN=$(curl -fsS -X POST http://localhost:3001/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN_SEED_EMAIL\",\"password\":\"$ADMIN_SEED_PASSWORD\"}" | jq -r .data.token)
+          echo "::add-mask::$TOKEN"
+          docker run --rm --network host -v "$PWD/schemathesis.toml:/cfg/schemathesis.toml:ro" \
+            schemathesis/schemathesis:4.35.3 --config-file /cfg/schemathesis.toml \
+            run http://localhost:3001/openapi.yaml --url http://localhost:3001 \
+            --checks all --exclude-checks unsupported_method \
+            --exclude-operation-id login \
+            -H "Authorization: Bearer $TOKEN"
+      - name: App log
+        if: always()
+        run: cat app.log
 
   # Builds the production image on every PR (proves the Dockerfile still works)
   # and pushes it to ECR on main, tagged <sha> and `main`. scripts/deploy.sh pulls it.
@@ -49,7 +112,7 @@ jobs:
   #   AWS_REGION             e.g. us-east-1
   #   AWS_ECR_PUSH_ROLE_ARN  IAM role trusted for this repo's main branch via GitHub OIDC
   image:
-    needs: contract
+    needs: [check, test, schemathesis]
     runs-on: ubuntu-latest
     permissions:
       contents: read

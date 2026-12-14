@@ -15,7 +15,9 @@ import {
 } from "./hono/middleware/rate-limit";
 import { requestId } from "./hono/middleware/request-id";
 import { validationHook } from "./hono/validation";
+import { readSpec } from "./openapi/spec";
 import { registerAuthRoutes } from "./routes/auth/auth.routes";
+import { docsCsp, registerMetaRoutes } from "./routes/meta/meta.routes";
 import { registerPhosphateRoutes } from "./routes/phosphate/phosphate.routes";
 import { registerPmnRoutes } from "./routes/pmn/pmn.routes";
 import { registerUploadRoutes } from "./routes/uploads/uploads.routes";
@@ -32,6 +34,12 @@ export interface AppOptions {
   loginRateLimit?: RateLimitConfig;
   trustProxy?: number;
   corsAllowedOrigins?: string[];
+  /**
+   * What GET /openapi.yaml serves. Defaults to the committed openapi.yaml, read now,
+   * so a missing file fails at boot. scripts/emit-openapi.ts passes "" (it is about
+   * to write that file).
+   */
+  openapiYaml?: string;
 }
 
 /** CORS_ALLOWED_ORIGINS, comma-separated. Unset → no cross-origin access. */
@@ -64,9 +72,10 @@ const CSP = {
  * The v3 app. Middleware order:
  *
  *   requestId        first: every later failure carries an X-Request-Id
- *   secureHeaders    helmet's defaults, CSP included
+ *   secureHeaders    helmet's defaults, CSP included (/docs replaces the CSP)
  *   cors             allowlist from CORS_ALLOWED_ORIGINS
- *   GET /health      public, no limit, not enveloped (load-balancer probe)
+ *   Meta routes      GET /, /health, /openapi.yaml, /docs: public, no limit,
+ *                    not enveloped
  *   /v1/auth/login   login limiter (10 per 15 min, hardcoded), no JWT
  *   /v1/*            API limiter (RATE_LIMIT_*) → jwtAuth (both skip /v1/auth/*)
  *   /v1/*            bodyLimit → 413 PAYLOAD_TOO_LARGE
@@ -85,6 +94,8 @@ export function createApp(options: AppOptions) {
     c.set("storage", storage);
     await next();
   });
+  // Before secureHeaders, so its CSP is the one that goes out on /docs.
+  app.use("/docs", docsCsp);
   app.use("*", secureHeaders({ contentSecurityPolicy: CSP }));
   app.use(
     "*",
@@ -95,9 +106,7 @@ export function createApp(options: AppOptions) {
     }),
   );
 
-  app.get("/health", (c) =>
-    c.json({ status: "ok", uptime: process.uptime(), timestamp: new Date().toISOString() }),
-  );
+  registerMetaRoutes(app, options.openapiYaml ?? readSpec());
 
   app.use(
     "/v1/auth/login",

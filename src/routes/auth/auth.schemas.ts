@@ -1,10 +1,10 @@
 import { z } from "@hono/zod-openapi";
-import { role } from "../../schemas/common";
+import { role, text } from "../../schemas/common";
 
 export const loginRequest = z
   .strictObject({
-    email: z.string().min(1),
-    password: z.string().min(1),
+    email: text().min(1),
+    password: text().min(1),
   })
   .openapi("LoginRequest");
 

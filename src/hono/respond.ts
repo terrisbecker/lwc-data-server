@@ -5,8 +5,7 @@ import type { ErrorCode } from "../http/error.codes";
 import type { AppEnv } from "./env";
 
 /**
- * The only place a v3 response body is shaped (the Hono port of
- * src/http/respond.ts). Same envelope, same omission rules:
+ * The only place a response body is shaped. Same envelope and omission rules as v2:
  *
  *   success: { data, message?, meta? }
  *   error:   { error: { message, code, details?, requestId } }

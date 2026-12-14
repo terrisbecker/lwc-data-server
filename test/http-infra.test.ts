@@ -173,9 +173,9 @@ describe("jwtAuth", () => {
   });
 
   it("is skipped on /v1/auth/*, so a stale token can't block login", async () => {
-    // No body: reaching validation (400) proves the token wasn't checked (401).
+    // No body: reaching the body check (415) proves the token wasn't checked (401).
     const res = await app.request("/v1/auth/login", { method: "POST", headers: bearer("stale") });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(415);
   });
 });
 
@@ -280,6 +280,19 @@ describe("validation → error codes", () => {
     expect((await errorOf(res)).code).toBe("UNSUPPORTED_MEDIA_TYPE");
   });
 
+  it("no body and no content type → 415, after the role check", async () => {
+    const res = await app.request("/v1/things", { method: "POST", headers: volunteer });
+    expect(res.status).toBe(415);
+    expect((await errorOf(res)).code).toBe("UNSUPPORTED_MEDIA_TYPE");
+    expect((await app.request("/v1/things", { method: "POST" })).status).toBe(401);
+  });
+
+  it("an empty cursor → 400 INVALID_FIELD", async () => {
+    const res = await app.request("/v1/things?cursor=");
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toMatchObject({ code: "INVALID_FIELD", details: { field: "query.cursor" } });
+  });
+
   it("body over the limit → 413 PAYLOAD_TOO_LARGE", async () => {
     const res = await post(app, { ...validThing, name: "x".repeat(1024 * 1024 + 1) });
     expect(res.status).toBe(413);
@@ -326,10 +339,10 @@ describe("rate limits", () => {
       apiRateLimit: { windowMs: 60_000, max: 1 },
       loginRateLimit: { windowMs: 60_000, max: 2 },
     });
-    // No body, so each attempt stops at validation (400) without touching the DB.
+    // No body, so each attempt stops at the body check (415) without touching the DB.
     const login = () => app.request("/v1/auth/login", { method: "POST" });
-    expect((await login()).status).toBe(400);
-    expect((await login()).status).toBe(400);
+    expect((await login()).status).toBe(415);
+    expect((await login()).status).toBe(415);
     expect((await login()).status).toBe(429);
     // Login attempts didn't use the /v1 allowance.
     expect((await app.request(`/v1/things/${ID}`)).status).toBe(200);
@@ -386,9 +399,10 @@ describe("generated spec", () => {
 
   it("adds the standard error responses", () => {
     const post = paths["/v1/things"]!.post!.responses as Record<string, unknown>;
-    expect(Object.keys(post).sort()).toEqual(["201", "400", "401", "403", "429", "500"]);
+    expect(Object.keys(post).sort()).toEqual(["201", "400", "401", "403", "413", "415", "429", "500"]);
     const get = paths["/v1/things/{id}"]!.get!.responses as Record<string, unknown>;
-    expect(Object.keys(get).sort()).toEqual(["200", "400", "429", "500"]);
+    // Public, but a bad token is still a 401.
+    expect(Object.keys(get).sort()).toEqual(["200", "400", "401", "429", "500"]);
   });
 
   it("documents the query parameters as strings/integers, not transforms", () => {

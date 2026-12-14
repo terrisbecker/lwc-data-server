@@ -97,6 +97,7 @@ describe("POST /v1/uploads/presigned-urls", () => {
     ["a disallowed type", [{ ...JPEG, content_type: "text/html" }], "INVALID_FIELD", "files.0.content_type"],
     ["an empty file", [{ ...JPEG, size_bytes: 0 }], "INVALID_FIELD", "files.0.size_bytes"],
     ["a file over 10 MB", [{ ...JPEG, size_bytes: 10 * 1024 * 1024 + 1 }], "INVALID_FIELD", "files.0.size_bytes"],
+    ["a NUL in the filename", [{ ...JPEG, filename: "a\u0000.jpg" }], "INVALID_FIELD", "files.0.filename"],
     ["v2 camelCase keys", [{ filename: "a.jpg", contentType: "image/jpeg", sizeBytes: 1 }], "INVALID_FIELD", "files.0.content_type"],
   ])("%s → 400 %s", async (_name, files, code, field) => {
     const res = await presign(files);
@@ -113,6 +114,13 @@ describe("POST /v1/uploads/presigned-urls", () => {
   it("guest → 401, before validation", async () => {
     const res = await presign([], {});
     expect(res.status).toBe(401);
+  });
+
+  it("a token whose account was deleted → 401 TOKEN_INVALID, not a 500", async () => {
+    const ghost = bearer(mintToken("volunteer", { claims: { sub: UNKNOWN } }));
+    const res = await presign([JPEG], ghost);
+    expect(res.status).toBe(401);
+    expect(res.body.error).toMatchObject({ code: "TOKEN_INVALID", message: "Unauthorized" });
   });
 
   it("a signing failure → 500 UPLOADS_PRESIGN_FAILED", async () => {

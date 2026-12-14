@@ -10,6 +10,8 @@
  * - `date` columns use `mode: "string"`: the API emits date-only values as "YYYY-MM-DD".
  * - `timestamptz` columns are precision 3 (milliseconds) in `mode: "date"`, so a value
  *   round-trips through a JS Date exactly. Keyset cursors depend on that.
+ * - `updated_at` is set with the database's `now()`, like `created_at`'s default, so
+ *   both come from one clock (the app's clock can drift from the database's).
  */
 import { sql } from "drizzle-orm";
 import {
@@ -160,7 +162,7 @@ export const userAccounts = users.table(
     updated_at: tstz("updated_at")
       .notNull()
       .defaultNow()
-      .$onUpdate(() => new Date()),
+      .$onUpdate(() => sql`now()`),
   },
   (t) => [
     uniqueIndex("users_email_key").on(t.email),
@@ -184,7 +186,7 @@ export const uploads = users.table(
     updated_at: tstz("updated_at")
       .notNull()
       .defaultNow()
-      .$onUpdate(() => new Date()),
+      .$onUpdate(() => sql`now()`),
   },
   (t) => [
     uniqueIndex("upload_object_key_key").on(t.object_key),
