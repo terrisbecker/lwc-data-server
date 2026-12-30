@@ -4,8 +4,8 @@
 #
 #   docker build -t lwc-data-server .
 #   docker run --rm --env-file .env -p 127.0.0.1:3001:3001 lwc-data-server
-#   docker run --rm --env-file .env lwc-data-server npx prisma migrate deploy
-#   docker run --rm --env-file .env lwc-data-server node dist/prisma/seed.js
+#   docker run --rm --env-file .env lwc-data-server node dist/scripts/migrate.js
+#   docker run --rm --env-file .env lwc-data-server node dist/scripts/seed.js
 
 # ---------- build ----------
 FROM node:22-slim AS build
@@ -15,35 +15,36 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-# The generated client is gitignored and tsc imports it, so generate first.
-RUN npx prisma generate && npm run build
+RUN npm run build
 
 # ---------- runtime ----------
 FROM node:22-slim AS runtime
 WORKDIR /app
 
-# Prisma's schema engine (used by `migrate deploy`) needs libssl, which slim lacks.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
-
+# DATABASE_SSL_CA: the database client verifies the server certificate against it
+# (src/db/index.ts sslConfig). .env can override it, or set DATABASE_SSL=false for
+# a database without TLS.
 ENV NODE_ENV=production \
     PORT=3001 \
-    NPM_CONFIG_UPDATE_NOTIFIER=false
+    NPM_CONFIG_UPDATE_NOTIFIER=false \
+    DATABASE_SSL_CA=/app/certs/rds-global-bundle.pem
+
+# The AWS RDS CA bundle (all regions), fetched at build time. The directory is made
+# first: ADD --chmod would apply 644 to a directory it creates, and `node` couldn't enter it.
+RUN mkdir -p /app/certs
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# dist/ is self-contained: dist/src (app), dist/generated (compiled Prisma client),
-# dist/prisma (compiled seeds) and dist/package.json (read by src/home/home.ts).
+# dist/ holds dist/src (the app), dist/scripts (migrate, baseline, seeds) and
+# dist/package.json (read by the front page for the version).
 COPY --from=build /app/dist ./dist
-# seed.ts reads the CSV relative to its own __dirname.
-COPY prisma/seed_data/seed-data.csv ./dist/prisma/seed_data/seed-data.csv
-# What `prisma migrate deploy` needs.
-COPY prisma.config.ts ./
-COPY prisma/schema.prisma ./prisma/schema.prisma
-COPY prisma/migrations ./prisma/migrations
-# Read from process.cwd() at boot; boot fails if it's missing.
+# The PMN seed CSV is deliberately not shipped: production data comes from the
+# v2 database, so seed.js here only seeds the admin user.
+# Migrations for dist/scripts/migrate.js, resolved from the working directory.
+COPY drizzle ./drizzle
+# Served by GET /openapi.yaml, read from the working directory; boot fails if missing.
 COPY openapi.yaml ./
 
 ARG GIT_SHA=unknown

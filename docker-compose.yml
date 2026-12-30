@@ -5,15 +5,15 @@
 #   docker compose down         stop (keeps data in the named volume)
 #   docker compose down -v      stop and wipe the database
 #
-# After first start, apply the schema with: npx prisma migrate deploy
+# After first start, apply the schema with: npm run db:migrate
 # (using DATABASE_URL=postgresql://lwc:lwc@localhost:5432/lwc_data, DATABASE_SSL=false)
 #
 # Optional: run the production image against this database instead (the `app`
 # profile, so plain `docker compose up -d` still starts only Postgres):
 #
 #   docker compose --profile app up -d --build
-#   docker compose run --rm app npx prisma migrate deploy
-#   docker compose run --rm app node dist/prisma/seed.js
+#   docker compose run --rm app node dist/scripts/migrate.js
+#   docker compose run --rm app node dist/scripts/seed.js
 
 services:
   app:

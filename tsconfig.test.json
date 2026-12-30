@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["src", "scripts", "test", "generated", "prisma"]
+  "include": ["src", "scripts", "test"]
 }

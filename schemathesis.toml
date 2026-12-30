@@ -1,0 +1,22 @@
+# Schemathesis settings for the CI job in .github/workflows/ci.yml. Local run, from
+# the repo root with the app on :3001 and an admin token in $TOKEN:
+#   st --config-file schemathesis.toml run http://localhost:3001/openapi.yaml \
+#     --checks all --exclude-checks unsupported_method -H "Authorization: Bearer $TOKEN"
+#
+# (unsupported_method is excluded on the command line: an undeclared method on a
+# known path is 404 ROUTE_NOT_FOUND, as in v2, not 405.)
+
+# Writes that can be rejected with 400 by rules the schema can't express, each
+# described in the operation or its input schema:
+#   - PMN: the scum rules (PMN_SCUM_RULE_VIOLATION), the sampled_on/sampled_at rule,
+#     and `photos` ids that aren't existing uploads (INVALID_FIELD)
+#   - phosphate: an unknown location_id (PHOSPHATE_LOCATION_UNKNOWN) and unknown photos
+[[operations]]
+include-name = ["POST /v1/pmn-records", "PATCH /v1/pmn-records/{id}", "POST /v1/phosphate-records", "PATCH /v1/phosphate-records/{id}"]
+checks.positive_data_acceptance.expected-statuses = ["2xx", "400", "401", "403", "404", "409", "429"]
+
+# Lists: `cursor` is opaque, so any string fits the schema but only one this API
+# issued is valid; anything else is 400 INVALID_FIELD.
+[[operations]]
+include-name = ["GET /v1/pmn-records", "GET /v1/phosphate-records", "GET /v1/uploads", "GET /v1/users"]
+checks.positive_data_acceptance.expected-statuses = ["2xx", "400", "401", "403", "429"]

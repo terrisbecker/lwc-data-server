@@ -5,7 +5,7 @@ import path from "path";
 import { Client } from "pg";
 import { inject } from "vitest";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { createDb } from "../../src/db/index";
+import { createDb, type Db } from "../../src/db/index";
 import { rootCause } from "../../src/db/errors";
 
 export const MIGRATIONS = path.resolve(__dirname, "../../drizzle");
@@ -61,4 +61,12 @@ export async function connect(url: string): Promise<Client> {
   const client = new Client({ connectionString: url });
   await client.connect();
   return client;
+}
+
+/** A fresh, fully migrated database with a Drizzle client; call `end()` when done. */
+export async function migratedDb(): Promise<{ url: string; db: Db; end: () => Promise<void> }> {
+  const url = await freshDatabase();
+  await runMigrations(url);
+  const { db, pool } = createDb(url);
+  return { url, db, end: () => pool.end() };
 }
