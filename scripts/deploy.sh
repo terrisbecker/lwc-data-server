@@ -3,13 +3,15 @@
 # /health probe → on failure, restart the previous container.
 #
 # Run on the prod server:
-#   ./scripts/deploy.sh [--seed] [--no-pull] [TAG]
+#   ./scripts/deploy.sh [--seed] [--no-pull] [--baseline] [TAG]
 #
-#   TAG        image tag to deploy (default: main). CI pushes <git sha> and `main`;
-#              roll back by deploying an older sha.
-#   --seed     run the (idempotent) seed after migrating
-#   --no-pull  use an image already on this machine (local testing, or rollback when
-#              ECR is unreachable)
+#   TAG         image tag to deploy (default: main). CI pushes <git sha> and `main`;
+#               roll back by deploying an older sha.
+#   --seed      run the (idempotent) seed after migrating
+#   --no-pull   use an image already on this machine (local testing, or rollback when
+#               ECR is unreachable)
+#   --baseline  run baseline.js before migrate: the one-time v3 cutover on a database
+#               that still has the v2 (Prisma) migrations. Idempotent.
 #
 # Config (environment variables):
 #   ECR_REGISTRY  <account>.dkr.ecr.<region>.amazonaws.com (required unless --no-pull
@@ -24,10 +26,12 @@
 #
 # The v3 cutover is the exception: a database still on the Prisma (v2) migrations
 # must be baselined once before the first v3 deploy, or the migrate step fails on
-# "schema already exists" (Step 4 of .claude/notes/stack-migration-plan.md):
-#   docker run --rm --env-file .env <image> node dist/scripts/baseline.js
+# "schema already exists" (Step 4 of .claude/notes/stack-migration-plan.md). Run
+# the first v3 deploy with --baseline, which does that before migrate:
+#   ./scripts/deploy.sh --baseline <sha>
 # and the v2 container can't run against the migrated schema, so roll back from the
-# RDS snapshot, not by redeploying an older image.
+# RDS snapshot, not by redeploying an older image. Runbook:
+# .claude/notes/step5-switchover.md.
 #
 # ---------------------------------------------------------------------------------
 # One-time setup (AWS + server)
@@ -68,12 +72,14 @@ NAME=lwc-data-server
 PREV_NAME="${NAME}-prev"
 
 RUN_SEED=false
+RUN_BASELINE=false
 PULL=true
 TAG=main
-usage() { echo "Usage: ./scripts/deploy.sh [--seed] [--no-pull] [TAG]"; }
+usage() { echo "Usage: ./scripts/deploy.sh [--seed] [--no-pull] [--baseline] [TAG]"; }
 for arg in "$@"; do
   case "$arg" in
     --seed) RUN_SEED=true ;;
+    --baseline) RUN_BASELINE=true ;;
     --no-pull) PULL=false ;;
     -h|--help) usage; exit 0 ;;
     -*) echo "Unknown option: $arg" >&2; usage >&2; exit 1 ;;
@@ -114,6 +120,11 @@ if docker container inspect "$NAME" >/dev/null 2>&1; then
 fi
 
 run_once() { docker run --rm --env-file "$ENV_FILE" "$IMAGE" "$@"; }
+
+if [ "$RUN_BASELINE" = true ]; then
+  echo "==> baseline"             # one-time v2 -> v3 cutover; idempotent
+  run_once node dist/scripts/baseline.js
+fi
 
 echo "==> migrate"                # idempotent; all pending migrations in one transaction
 run_once node dist/scripts/migrate.js

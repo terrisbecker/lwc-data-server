@@ -1,8 +1,7 @@
 # LWC Data API v3: what changes
 
-> **Status: draft (2026-12-12).** Some details depend on the data pre-check
-> (`scripts/v3-precheck.sql`) and on answers from LWC. Those are marked
-> **[pending]**. Switchover date: **TBD**, agreed with you in advance.
+> **Status: final (2026-12-30).** The data pre-check (`scripts/v3-precheck.sql`)
+> has been run on production data. Switchover date: **2026-12-30**.
 
 ## 1. Summary
 
